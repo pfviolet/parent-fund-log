@@ -237,6 +237,9 @@ let editingId = null;
 
 // 오늘 날짜 기본값
 document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+// 초기 상태: 수입 선택 → 카테고리 숨김
+document.getElementById('row-category').classList.add('hidden');
+document.getElementById('row-shop').classList.add('hidden');
 
 async function loadRecords() {
   const q = query(colRef, orderBy("date", "desc"));
