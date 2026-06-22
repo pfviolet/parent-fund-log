@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>부모님 대리 지출 기록</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; background: #f5f5f5; color: #333; }
+  header { background: #4a7c59; color: white; padding: 16px 20px; text-align: center; }
+  header h1 { font-size: 18px; font-weight: 600; }
+  .summary { display: flex; gap: 10px; padding: 14px 16px; background: white; border-bottom: 1px solid #eee; }
+  .summary-box { flex: 1; text-align: center; padding: 10px; border-radius: 8px; }
+  .summary-box.income { background: #e8f5e9; }
+  .summary-box.expense { background: #fce4e4; }
+  .summary-box.balance { background: #e3f2fd; }
+  .summary-box .label { font-size: 11px; color: #666; margin-bottom: 4px; }
+  .summary-box .amount { font-size: 15px; font-weight: 700; }
+  .summary-box.income .amount { color: #2e7d32; }
+  .summary-box.expense .amount { color: #c62828; }
+  .summary-box.balance .amount { color: #1565c0; }
+  .tabs { display: flex; background: white; border-bottom: 2px solid #eee; }
+  .tab { flex: 1; padding: 12px; text-align: center; font-size: 14px; cursor: pointer; color: #888; border-bottom: 2px solid transparent; margin-bottom: -2px; }
+  .tab.active { color: #4a7c59; border-bottom-color: #4a7c59; font-weight: 600; }
+  .content { padding: 16px; max-width: 500px; margin: 0 auto; }
+  .form-section { background: white; border-radius: 10px; padding: 16px; margin-bottom: 16px; }
+  .form-section h2 { font-size: 14px; color: #555; margin-bottom: 12px; font-weight: 600; }
+  .form-row { margin-bottom: 10px; }
+  label { display: block; font-size: 12px; color: #666; margin-bottom: 4px; }
+  input, select, textarea {
+    width: 100%; padding: 9px 10px; border: 1px solid #ddd; border-radius: 6px;
+    font-size: 14px; font-family: inherit; background: #fafafa;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: #4a7c59; background: white; }
+  textarea { resize: none; height: 60px; }
+  .btn { width: 100%; padding: 11px; border: none; border-radius: 8px; font-size: 15px; font-weight: 600; cursor: pointer; }
+  .btn-income { background: #4a7c59; color: white; }
+  .btn-expense { background: #c0392b; color: white; }
+  .btn:active { opacity: 0.85; }
+  .list-section { background: white; border-radius: 10px; overflow: hidden; }
+  .list-header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid #f0f0f0; }
+  .list-header span { font-size: 13px; color: #555; font-weight: 600; }
+  .filter-row { display: flex; gap: 8px; padding: 10px 14px; border-bottom: 1px solid #f0f0f0; }
+  .filter-row select { font-size: 12px; padding: 6px 8px; }
+  .record { padding: 12px 14px; border-bottom: 1px solid #f5f5f5; display: flex; align-items: flex-start; gap: 10px; }
+  .record:last-child { border-bottom: none; }
+  .record-badge { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 14px; flex-shrink: 0; margin-top: 2px; }
+  .badge-income { background: #e8f5e9; }
+  .badge-expense { background: #fce4e4; }
+  .record-info { flex: 1; }
+  .record-top { display: flex; justify-content: space-between; align-items: center; }
+  .record-title { font-size: 14px; font-weight: 600; }
+  .record-amount { font-size: 15px; font-weight: 700; }
+  .amount-income { color: #2e7d32; }
+  .amount-expense { color: #c62828; }
+  .record-meta { font-size: 11px; color: #999; margin-top: 3px; }
+  .record-memo { font-size: 12px; color: #666; margin-top: 4px; }
+  .record-actions { display: flex; gap: 6px; margin-top: 6px; }
+  .btn-sm { padding: 3px 10px; border: none; border-radius: 4px; font-size: 11px; cursor: pointer; }
+  .btn-del { background: #fce4e4; color: #c62828; }
+  .btn-edit { background: #e3f2fd; color: #1565c0; }
+  .empty { text-align: center; padding: 40px; color: #bbb; font-size: 14px; }
+  .type-toggle { display: flex; gap: 8px; margin-bottom: 12px; }
+  .type-btn { flex: 1; padding: 9px; border: 2px solid #ddd; border-radius: 8px; background: white; font-size: 14px; cursor: pointer; font-family: inherit; }
+  .type-btn.active-income { border-color: #4a7c59; background: #e8f5e9; color: #2e7d32; font-weight: 600; }
+  .type-btn.active-expense { border-color: #c62828; background: #fce4e4; color: #c62828; font-weight: 600; }
+  .hidden { display: none; }
+  .modal-bg { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 100; align-items: center; justify-content: center; }
+  .modal-bg.show { display: flex; }
+  .modal { background: white; border-radius: 12px; padding: 20px; width: 90%; max-width: 400px; }
+  .modal h3 { font-size: 15px; margin-bottom: 14px; }
+  .modal-btns { display: flex; gap: 8px; margin-top: 14px; }
+  .modal-btns button { flex: 1; padding: 10px; border: none; border-radius: 8px; font-size: 14px; cursor: pointer; font-family: inherit; }
+  .btn-cancel { background: #eee; color: #555; }
+  .btn-save { background: #4a7c59; color: white; font-weight: 600; }
+</style>
+</head>
+<body>
+
+<header><h1>부모님 대리 지출 기록</h1></header>
+
+<div class="summary">
+  <div class="summary-box income">
+    <div class="label">받은 금액</div>
+    <div class="amount" id="totalIncome">0원</div>
+  </div>
+  <div class="summary-box expense">
+    <div class="label">사용 금액</div>
+    <div class="amount" id="totalExpense">0원</div>
+  </div>
+  <div class="summary-box balance">
+    <div class="label">잔액</div>
+    <div class="amount" id="balance">0원</div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('input')">입력</div>
+  <div class="tab" onclick="switchTab('list')">내역</div>
+</div>
+
+<div class="content">
+  <!-- 입력 탭 -->
+  <div id="tab-input">
+    <div class="form-section">
+      <div class="type-toggle">
+        <button class="type-btn active-income" id="btn-income" onclick="setType('income')">💰 수입 (받은 돈)</button>
+        <button class="type-btn" id="btn-expense" onclick="setType('expense')">💸 지출 (사용한 돈)</button>
+      </div>
+      <div class="form-row">
+        <label>날짜</label>
+        <input type="date" id="inputDate">
+      </div>
+      <div class="form-row">
+        <label>금액 (원)</label>
+        <input type="number" id="inputAmount" placeholder="예: 50000">
+      </div>
+      <div class="form-row" id="row-category">
+        <label>카테고리</label>
+        <select id="inputCategory" onchange="onCategoryChange()">
+          <option value="교통비">교통비</option>
+          <option value="물품">물품</option>
+          <option value="음식">음식</option>
+          <option value="병원비">병원비</option>
+          <option value="기타">기타</option>
+        </select>
+      </div>
+      <div class="form-row hidden" id="row-shop">
+        <label>구매처</label>
+        <select id="inputShop">
+          <option value="쿠팡">쿠팡</option>
+          <option value="네이버">네이버</option>
+          <option value="인터넷쇼핑몰">인터넷쇼핑몰</option>
+          <option value="오프라인">오프라인</option>
+          <option value="기타">기타</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label>메모 (선택)</label>
+        <textarea id="inputMemo" placeholder="내용을 입력하세요"></textarea>
+      </div>
+      <button class="btn btn-income" id="submitBtn" onclick="submitRecord()">저장</button>
+    </div>
+  </div>
+
+  <!-- 내역 탭 -->
+  <div id="tab-list" class="hidden">
+    <div class="list-section">
+      <div class="list-header">
+        <span>전체 내역</span>
+        <span id="recordCount" style="font-size:12px;color:#999;"></span>
+      </div>
+      <div class="filter-row">
+        <select id="filterType" onchange="renderList()" style="flex:1">
+          <option value="all">전체</option>
+          <option value="income">수입만</option>
+          <option value="expense">지출만</option>
+        </select>
+        <select id="filterCategory" onchange="renderList()" style="flex:1">
+          <option value="all">카테고리 전체</option>
+          <option value="교통비">교통비</option>
+          <option value="물품">물품</option>
+          <option value="음식">음식</option>
+          <option value="병원비">병원비</option>
+          <option value="기타">기타</option>
+        </select>
+      </div>
+      <div id="recordList"></div>
+    </div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div class="modal-bg" id="editModal">
+  <div class="modal">
+    <h3>내역 수정</h3>
+    <div class="form-row">
+      <label>날짜</label>
+      <input type="date" id="editDate">
+    </div>
+    <div class="form-row">
+      <label>금액 (원)</label>
+      <input type="number" id="editAmount">
+    </div>
+    <div class="form-row" id="edit-row-category">
+      <label>카테고리</label>
+      <select id="editCategory" onchange="onEditCategoryChange()">
+        <option value="교통비">교통비</option>
+        <option value="물품">물품</option>
+        <option value="음식">음식</option>
+        <option value="병원비">병원비</option>
+        <option value="기타">기타</option>
+      </select>
+    </div>
+    <div class="form-row hidden" id="edit-row-shop">
+      <label>구매처</label>
+      <select id="editShop">
+        <option value="쿠팡">쿠팡</option>
+        <option value="네이버">네이버</option>
+        <option value="인터넷쇼핑몰">인터넷쇼핑몰</option>
+        <option value="오프라인">오프라인</option>
+        <option value="기타">기타</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>메모</label>
+      <textarea id="editMemo"></textarea>
+    </div>
+    <div class="modal-btns">
+      <button class="btn-cancel" onclick="closeEdit()">취소</button>
+      <button class="btn-save" onclick="saveEdit()">저장</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+import { getFirestore, collection, addDoc, getDocs, updateDoc, deleteDoc, doc, query, orderBy }
+  from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyA5xHdASsvDLvvfpIkc8w8rLBsIvNMrPv4",
+  authDomain: "parent-fund-log.firebaseapp.com",
+  projectId: "parent-fund-log",
+  storageBucket: "parent-fund-log.firebasestorage.app",
+  messagingSenderId: "50110891471",
+  appId: "1:50110891471:web:cd35be4a85ae48868c7eba"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const colRef = collection(db, "records");
+
+let records = [];
+let currentType = 'income';
+let editingId = null;
+
+// 오늘 날짜 기본값
+document.getElementById('inputDate').value = new Date().toISOString().split('T')[0];
+
+async function loadRecords() {
+  const q = query(colRef, orderBy("date", "desc"));
+  const snap = await getDocs(q);
+  records = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  updateSummary();
+  renderList();
+}
+
+function updateSummary() {
+  const income = records.filter(r => r.type === 'income').reduce((s, r) => s + r.amount, 0);
+  const expense = records.filter(r => r.type === 'expense').reduce((s, r) => s + r.amount, 0);
+  document.getElementById('totalIncome').textContent = fmt(income);
+  document.getElementById('totalExpense').textContent = fmt(expense);
+  document.getElementById('balance').textContent = fmt(income - expense);
+}
+
+function fmt(n) { return n.toLocaleString('ko-KR') + '원'; }
+
+window.renderList = function() {
+  const typeF = document.getElementById('filterType').value;
+  const catF = document.getElementById('filterCategory').value;
+  let filtered = records.filter(r => {
+    if (typeF !== 'all' && r.type !== typeF) return false;
+    if (catF !== 'all' && r.category !== catF) return false;
+    return true;
+  });
+  document.getElementById('recordCount').textContent = filtered.length + '건';
+  const list = document.getElementById('recordList');
+  if (!filtered.length) { list.innerHTML = '<div class="empty">내역이 없습니다</div>'; return; }
+  list.innerHTML = filtered.map(r => {
+    const isIncome = r.type === 'income';
+    const badge = isIncome ? '💰' : categoryEmoji(r.category);
+    const shopInfo = r.shop ? ` · ${r.shop}` : '';
+    const catInfo = !isIncome ? ` · ${r.category}${shopInfo}` : '';
+    return `<div class="record">
+      <div class="record-badge ${isIncome ? 'badge-income' : 'badge-expense'}">${badge}</div>
+      <div class="record-info">
+        <div class="record-top">
+          <span class="record-title">${isIncome ? '수입' : r.category}</span>
+          <span class="record-amount ${isIncome ? 'amount-income' : 'amount-expense'}">${isIncome ? '+' : '-'}${fmt(r.amount)}</span>
+        </div>
+        <div class="record-meta">${r.date}${catInfo}</div>
+        ${r.memo ? `<div class="record-memo">${r.memo}</div>` : ''}
+        <div class="record-actions">
+          <button class="btn-sm btn-edit" onclick="openEdit('${r.id}')">수정</button>
+          <button class="btn-sm btn-del" onclick="delRecord('${r.id}')">삭제</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function categoryEmoji(cat) {
+  const map = { 교통비: '🚆', 물품: '📦', 음식: '🍱', 병원비: '🏥', 기타: '📌' };
+  return map[cat] || '📌';
+}
+
+window.switchTab = function(tab) {
+  document.querySelectorAll('.tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'input')));
+  document.getElementById('tab-input').classList.toggle('hidden', tab !== 'input');
+  document.getElementById('tab-list').classList.toggle('hidden', tab !== 'list');
+  if (tab === 'list') renderList();
+}
+
+window.setType = function(type) {
+  currentType = type;
+  document.getElementById('btn-income').className = 'type-btn' + (type === 'income' ? ' active-income' : '');
+  document.getElementById('btn-expense').className = 'type-btn' + (type === 'expense' ? ' active-expense' : '');
+  document.getElementById('row-category').classList.toggle('hidden', type === 'income');
+  document.getElementById('row-shop').classList.add('hidden');
+  document.getElementById('submitBtn').className = `btn btn-${type === 'income' ? 'income' : 'expense'}`;
+}
+
+window.onCategoryChange = function() {
+  const cat = document.getElementById('inputCategory').value;
+  document.getElementById('row-shop').classList.toggle('hidden', cat !== '물품' && cat !== '음식');
+}
+
+window.submitRecord = async function() {
+  const date = document.getElementById('inputDate').value;
+  const amount = parseInt(document.getElementById('inputAmount').value);
+  const memo = document.getElementById('inputMemo').value.trim();
+  if (!date || !amount || amount <= 0) { alert('날짜와 금액을 입력해주세요'); return; }
+  const rec = { type: currentType, date, amount, memo };
+  if (currentType === 'expense') {
+    rec.category = document.getElementById('inputCategory').value;
+    if (rec.category === '물품' || rec.category === '음식') {
+      rec.shop = document.getElementById('inputShop').value;
+    }
+  }
+  await addDoc(colRef, rec);
+  document.getElementById('inputAmount').value = '';
+  document.getElementById('inputMemo').value = '';
+  await loadRecords();
+  alert('저장되었습니다!');
+}
+
+window.delRecord = async function(id) {
+  if (!confirm('삭제하시겠습니까?')) return;
+  await deleteDoc(doc(db, "records", id));
+  await loadRecords();
+}
+
+window.openEdit = function(id) {
+  const r = records.find(x => x.id === id);
+  if (!r) return;
+  editingId = id;
+  document.getElementById('editDate').value = r.date;
+  document.getElementById('editAmount').value = r.amount;
+  document.getElementById('editMemo').value = r.memo || '';
+  const catRow = document.getElementById('edit-row-category');
+  const shopRow = document.getElementById('edit-row-shop');
+  if (r.type === 'expense') {
+    catRow.classList.remove('hidden');
+    document.getElementById('editCategory').value = r.category;
+    if (r.category === '물품' || r.category === '음식') {
+      shopRow.classList.remove('hidden');
+      document.getElementById('editShop').value = r.shop || '기타';
+    } else { shopRow.classList.add('hidden'); }
+  } else {
+    catRow.classList.add('hidden');
+    shopRow.classList.add('hidden');
+  }
+  document.getElementById('editModal').classList.add('show');
+}
+
+window.onEditCategoryChange = function() {
+  const cat = document.getElementById('editCategory').value;
+  document.getElementById('edit-row-shop').classList.toggle('hidden', cat !== '물품' && cat !== '음식');
+}
+
+window.closeEdit = function() {
+  document.getElementById('editModal').classList.remove('show');
+  editingId = null;
+}
+
+window.saveEdit = async function() {
+  const r = records.find(x => x.id === editingId);
+  const date = document.getElementById('editDate').value;
+  const amount = parseInt(document.getElementById('editAmount').value);
+  const memo = document.getElementById('editMemo').value.trim();
+  if (!date || !amount) { alert('날짜와 금액을 입력해주세요'); return; }
+  const upd = { date, amount, memo };
+  if (r.type === 'expense') {
+    upd.category = document.getElementById('editCategory').value;
+    if (upd.category === '물품' || upd.category === '음식') {
+      upd.shop = document.getElementById('editShop').value;
+    } else { upd.shop = null; }
+  }
+  await updateDoc(doc(db, "records", editingId), upd);
+  closeEdit();
+  await loadRecords();
+}
+
+loadRecords();
+</script>
+</body>
+</html>
